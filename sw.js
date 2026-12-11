@@ -1,8 +1,9 @@
 // Service worker : l'appli s'ouvre sans connexion et se met à jour toute seule dès qu'une nouvelle version est publiée
-const CACHE = "bf-v1.95.0";
+const CACHE = "bf-v1.96.0";
 const IMG = "bf-img";   // photos des recettes (Wikimedia Commons), gardées d'une version à l'autre pour l'usage hors ligne
 const LIB = "bf-lib";   // v1.28 : bibliothèque Firebase (versionnée, ne change jamais) ; v1.39 : polices
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
+const PART = "bf-partage";   // v1.96 : ticket reçu par « Partager » → Budget, en attente d'être lu par l'appli
 const DELAI = 2500;     // v1.39 : au-delà, on ouvre l'appli avec la copie du téléphone (réseau faible, train)
 
 self.addEventListener("install", e => {
@@ -10,7 +11,7 @@ self.addEventListener("install", e => {
 });
 
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== IMG && k !== LIB).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== IMG && k !== LIB && k !== PART).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 // v1.39 : fichiers de l'appli. Réseau d'abord (toujours la dernière version quand le réseau répond), mais :
@@ -40,9 +41,24 @@ async function appli(e) {
 
 self.addEventListener("fetch", e => {
   const req = e.request;
-  if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.hostname === "upload.wikimedia.org" || url.hostname === "thumb.wikimedia.org") {        // photos : cache d'abord, réseau sinon
+  // v1.96 : « Partager » → Budget (share_target) : le fichier est gardé, puis l'appli s'ouvre et le lit
+  if (req.method === "POST" && url.origin === location.origin && url.searchParams.has("partage")) {
+    e.respondWith((async () => {
+      try {
+        const fd = await req.formData();
+        const f = fd.getAll("ticket").find(x => x && typeof x === "object" && x.size > 0);
+        if (f) {
+          const c = await caches.open(PART);
+          await c.put("partage-ticket", new Response(f, { headers: { "Content-Type": f.type || "application/octet-stream", "X-Nom": encodeURIComponent(f.name || "ticket") } }));
+        }
+      } catch (x) {}
+      return Response.redirect(new URL("./?partage=1", location.href).href, 303);
+    })());
+    return;
+  }
+  if (req.method !== "GET") return;
+  if (url.hostname === "upload.wikimedia.org" || url.hostname === "thumb.wikimedia.org" || /(^|\.)staticflickr\.com$/.test(url.hostname) || (url.hostname === "api.openverse.org" && url.pathname.includes("/thumb"))) {        // photos : cache d'abord, réseau sinon (v1.96 : Flickr, Openverse)
     e.respondWith(caches.open(IMG).then(c => c.match(req).then(r => r || fetch(req).then(res => { if (res.ok || res.type === "opaque") c.put(req, res.clone()); return res; }))));
     return;
   }

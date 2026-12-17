@@ -1,17 +1,57 @@
 // Service worker : l'appli s'ouvre sans connexion et se met à jour toute seule dès qu'une nouvelle version est publiée
-const CACHE = "bf-v2.5";
+const CACHE = "bf-v2.8.0-gpt.2";
 const IMG = "bf-img";   // photos des recettes (Wikimedia Commons), gardées d'une version à l'autre pour l'usage hors ligne
 const LIB = "bf-lib";   // v1.28 : bibliothèque Firebase (versionnée, ne change jamais) ; v1.39 : polices
-const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
+const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png","icon-maskable-512.png","400Regular.woff","700Bold.woff","lac.webp"];
 const PART = "bf-partage";   // v1.96 : ticket reçu par « Partager » → Budget, en attente d'être lu par l'appli
 const DELAI = 2500;     // v1.39 : au-delà, on ouvre l'appli avec la copie du téléphone (réseau faible, train)
 
+
+// Uniquement les fichiers du catalogue au sein du répertoire d'installation.
+// Le téléchargement démarre sur message du client, après son premier affichage.
+const LOTS28={"animations/2.8.0-gpt.2/cochon.bin":"deff6522a62de6e93988cb0aa50159bc7ca7eacba23b968817787e9193f2970f","animations/2.8.0-gpt.2/barbu.bin":"47a85f4ff7fed9efa24ca36af990450b61e964b1bfe0405415781808956f1d03","animations/2.8.0-gpt.2/coffre.bin":"ab41ba9aca67d4269cf6fb4f66b7b3f13c071ee14a781f44186f1b4280ea315a","animations/2.8.0-gpt.2/voiture.bin":"e23cc2be2cb3d8f2d382e9abfc0e1840c68ae782f7765b2ec4291ec781e3f0e1","animations/2.8.0-gpt.2/poele.bin":"5025d52e9108ecf8be9e725fd00eccb61ffb784d2ac14c16913ab96b99f189fd","animations/2.8.0-gpt.2/panier.bin":"3813955943ebcbc9a795476844c5853f2383cb5b5ceb0b644bdfb5d1d21e11a7","animations/2.8.0-gpt.2/plante.bin":"8011462684182e29f26b1238cc79d3216438d2544b792a6873ca8e2f82644623","animations/2.8.0-gpt.2/pompe.bin":"5f31872b88a7f34c7e5de27a95a5c134dc4aba90500b6e619bdada4f31b0fc64"};
+const CACHE28="bf-anim-2.8.0-gpt.2";
+const lots28=new Map(Object.entries(LOTS28).map(([p,h])=>[new URL(p,self.registration.scope).href,h]));
+const actifs28=new Map();
+async function lire28(url) {
+  const cache=await caches.open(CACHE28);
+  const copie=await cache.match(url);
+  if(copie)return copie;
+  if(!actifs28.has(url)){
+    actifs28.set(url,(async()=>{
+      const rep=await fetch(url,{mode:"same-origin",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",cache:"no-cache"});
+      if(!rep.ok||rep.redirected)throw Error("Animation absente");
+      const bytes=await rep.clone().arrayBuffer();
+      const sig=await crypto.subtle.digest("SHA-256",bytes);
+      const hex=Array.from(new Uint8Array(sig),n=>n.toString(16).padStart(2,"0")).join("");
+      if(hex!==lots28.get(url))throw Error("Animation invalide");
+      try{await cache.put(url,rep.clone());}catch{} // espace insuffisant, la lecture reste possible
+      return rep;
+    })().finally(()=>actifs28.delete(url)));
+  }
+  return (await actifs28.get(url)).clone();
+}
+let enCours28;
+self.addEventListener("message",e=>{
+  if(e.data?.type!=="mb-animations"||e.data.version!=="2.8.0-gpt.2")return;
+  if(!enCours28){
+    const file=Array.from(lots28.keys());
+    async function remplir(){
+      while(file.length){
+        try{await lire28(file.shift());}catch{} // retenter au retour en ligne
+      }
+    }
+    enCours28=Promise.all([remplir(),remplir()]).finally(()=>{enCours28=null});
+  }
+  e.waitUntil(enCours28);
+});
+
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(p=>new Request(new URL(p,self.registration.scope).href,{cache:"reload"})))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== IMG && k !== LIB && k !== PART).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== CACHE28 && /^bf-(?:v|anim-)\d/.test(k)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 // v1.39 : fichiers de l'appli. Réseau d'abord (toujours la dernière version quand le réseau répond), mais :
@@ -58,6 +98,10 @@ self.addEventListener("fetch", e => {
     return;
   }
   if (req.method !== "GET") return;
+  if(lots28.has(url.href)){
+    e.respondWith(lire28(url.href).catch(()=>Response.error()));return;
+  }
+  if(url.href.startsWith(new URL("animations/",self.registration.scope).href))return;
   if (url.hostname === "upload.wikimedia.org" || url.hostname === "thumb.wikimedia.org" || /(^|\.)staticflickr\.com$/.test(url.hostname) || (url.hostname === "api.openverse.org" && url.pathname.includes("/thumb"))) {        // photos : cache d'abord, réseau sinon (v1.96 : Flickr, Openverse)
     e.respondWith(caches.open(IMG).then(c => c.match(req).then(r => r || fetch(req).then(res => { if (res.ok || res.type === "opaque") c.put(req, res.clone()); return res; }))));
     return;

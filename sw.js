@@ -1,8 +1,8 @@
 // Service worker : l'appli s'ouvre sans connexion et se met à jour toute seule dès qu'une nouvelle version est publiée
-const CACHE = "bf-v2.8.7";
+const CACHE = "bf-v2.8.8";
 const IMG = "bf-img";   // photos des recettes (Wikimedia Commons), gardées d'une version à l'autre pour l'usage hors ligne
 const LIB = "bf-lib";   // v1.28 : bibliothèque Firebase (versionnée, ne change jamais) ; v1.39 : polices
-const STYLE286 = "interface-2.8.7.css";
+const STYLE286 = "interface-2.8.8.css";
 const SHELL = [STYLE286, "./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png","icon-maskable-512.png","icon-b-192.png","icon-b-512.png","icon-b-maskable-512.png","400Regular.woff","700Bold.woff","lac.webp"];
 const PART = "bf-partage";   // v1.96 : ticket reçu par « Partager » → Budget, en attente d'être lu par l'appli
 const DELAI = 2500;     // v1.39 : au-delà, on ouvre l'appli avec la copie du téléphone (réseau faible, train)
@@ -10,8 +10,8 @@ const DELAI = 2500;     // v1.39 : au-delà, on ouvre l'appli avec la copie du t
 
 // Uniquement les fichiers du catalogue au sein du répertoire d'installation.
 // Le téléchargement démarre sur message du client, après son premier affichage.
-const LOTS28={"animations/2.8.7/cochon.bin":"42ea52f167cf042643cb1d98820336173d2f2d630fcfa271d3a7c2e523774406","animations/2.8.7/barbu.bin":"47a85f4ff7fed9efa24ca36af990450b61e964b1bfe0405415781808956f1d03","animations/2.8.7/coffre.bin":"ab41ba9aca67d4269cf6fb4f66b7b3f13c071ee14a781f44186f1b4280ea315a","animations/2.8.7/voiture.bin":"e23cc2be2cb3d8f2d382e9abfc0e1840c68ae782f7765b2ec4291ec781e3f0e1","animations/2.8.7/macbook.bin":"b17551e55bd7cda7ebbecb0ac87364541a3ca469dc46e6bbd4a92cd9d84417af","animations/2.8.7/poele.bin":"8234974bb8daee9e3eaab9593e88d6cc327f2795104ccdad8b05966dbfe5ddc5","animations/2.8.7/panier.bin":"3813955943ebcbc9a795476844c5853f2383cb5b5ceb0b644bdfb5d1d21e11a7","animations/2.8.7/plante.bin":"8011462684182e29f26b1238cc79d3216438d2544b792a6873ca8e2f82644623","animations/2.8.7/pompe.bin":"5f31872b88a7f34c7e5de27a95a5c134dc4aba90500b6e619bdada4f31b0fc64"};
-const CACHE28="bf-anim-2.8.7";
+const LOTS28={"animations/2.8.8/cochon.bin":"5882ef9b6ee434d157b44890414b43f613869804a0fde1e40846c43d73dcc6de","animations/2.8.8/barbu.bin":"47a85f4ff7fed9efa24ca36af990450b61e964b1bfe0405415781808956f1d03","animations/2.8.8/coffre.bin":"ab41ba9aca67d4269cf6fb4f66b7b3f13c071ee14a781f44186f1b4280ea315a","animations/2.8.8/voiture.bin":"e23cc2be2cb3d8f2d382e9abfc0e1840c68ae782f7765b2ec4291ec781e3f0e1","animations/2.8.8/macbook.bin":"b17551e55bd7cda7ebbecb0ac87364541a3ca469dc46e6bbd4a92cd9d84417af","animations/2.8.8/poele.bin":"8234974bb8daee9e3eaab9593e88d6cc327f2795104ccdad8b05966dbfe5ddc5","animations/2.8.8/panier.bin":"3813955943ebcbc9a795476844c5853f2383cb5b5ceb0b644bdfb5d1d21e11a7","animations/2.8.8/plante.bin":"8011462684182e29f26b1238cc79d3216438d2544b792a6873ca8e2f82644623","animations/2.8.8/pompe.bin":"5f31872b88a7f34c7e5de27a95a5c134dc4aba90500b6e619bdada4f31b0fc64","animations/2.8.8/poubelle.bin":"52cb40d12cd62d806dc84d9455ab621aa8154cef88c2810f0f56da3c59502f1c"};
+const CACHE28="bf-anim-2.8.8";
 const lots28=new Map(Object.entries(LOTS28).map(([p,h])=>[new URL(p,self.registration.scope).href,h]));
 const actifs28=new Map();
 async function lire28(url) {
@@ -34,7 +34,7 @@ async function lire28(url) {
 }
 let enCours28;
 self.addEventListener("message",e=>{
-  if(e.data?.type!=="mb-animations"||e.data.version!=="2.8.7")return;
+  if(e.data?.type!=="mb-animations"||e.data.version!=="2.8.8")return;
   if(!enCours28){
     const file=Array.from(lots28.keys());
     async function remplir(){
